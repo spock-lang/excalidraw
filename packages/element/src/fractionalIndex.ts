@@ -151,8 +151,11 @@ export const orderByFractionalIndex = (
   elements: OrderedExcalidrawElement[],
 ) => {
   return elements.sort((a, b) => {
+    const aOrdered = isOrderedElement(a);
+    const bOrdered = isOrderedElement(b);
+
     // in case the indices are not the defined at runtime
-    if (isOrderedElement(a) && isOrderedElement(b)) {
+    if (aOrdered && bOrdered) {
       if (a.index < b.index) {
         return -1;
       } else if (a.index > b.index) {
@@ -160,11 +163,24 @@ export const orderByFractionalIndex = (
       }
 
       // break ties based on the element id
-      return a.id < b.id ? -1 : 1;
+      if (a.id < b.id) {
+        return -1;
+      } else if (a.id > b.id) {
+        return 1;
+      }
+
+      return 0;
     }
 
-    // defensively keep the array order
-    return 1;
+    if (aOrdered) {
+      return -1;
+    }
+    if (bOrdered) {
+      return 1;
+    }
+
+    // defensively keep the array order among unordered elements
+    return 0;
   });
 };
 
