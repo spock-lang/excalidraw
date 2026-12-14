@@ -8,6 +8,7 @@ import {
 
 import {
   InvalidFractionalIndexError,
+  orderByFractionalIndex,
   syncInvalidIndices,
   syncMovedIndices,
   validateFractionalIndices,
@@ -20,6 +21,7 @@ import type {
   FractionalIndex,
 } from "@excalidraw/element/types";
 
+import { reconcileElements } from "../../data/reconcile";
 import { API } from "../helpers/api";
 
 describe("fractional index format validation", () => {
@@ -874,3 +876,45 @@ function test(
     });
   });
 }
+
+describe("orderByFractionalIndex strict weak ordering with unordered elements", () => {
+  it("sorts ordered elements deterministically and idempotently when mixed with null indices", () => {
+    const e2 = API.createElement({ id: "e2", index: "a2" as FractionalIndex });
+    const eNull = API.createElement({ id: "eNull", index: null });
+    const e1 = API.createElement({ id: "e1", index: "a1" as FractionalIndex });
+
+    const first = orderByFractionalIndex([e2, eNull, e1] as any);
+    const second = orderByFractionalIndex([...first] as any);
+
+    expect(first.map((el) => el.id)).toEqual(second.map((el) => el.id));
+    const orderedIds = first.filter((el) => el.index !== null).map((el) => el.id);
+    expect(orderedIds).toEqual(["e1", "e2"]);
+  });
+
+  it("converges multiplayer reconcileElements order when an unordered element is present", () => {
+    const peerA = [
+      API.createElement({ id: "e1", index: "aA" as FractionalIndex, version: 1, versionNonce: 1 }),
+      API.createElement({ id: "e4", index: "b06" as FractionalIndex, version: 1, versionNonce: 1 }),
+      API.createElement({ id: "e3", index: null, version: 1, versionNonce: 1 }),
+    ];
+    const peerB = [
+      API.createElement({ id: "e2", index: "z0" as FractionalIndex, version: 1, versionNonce: 1 }),
+      API.createElement({ id: "e5", index: "b04" as FractionalIndex, version: 1, versionNonce: 1 }),
+      API.createElement({ id: "e6", index: "a9" as FractionalIndex, version: 1, versionNonce: 1 }),
+      API.createElement({ id: "e0", index: "b05" as FractionalIndex, version: 1, versionNonce: 1 }),
+    ];
+
+    const rAB = reconcileElements(
+      peerA.map((e) => ({ ...e })) as any,
+      peerB.map((e) => ({ ...e })) as any,
+      {} as any,
+    );
+    const rBA = reconcileElements(
+      peerB.map((e) => ({ ...e })) as any,
+      peerA.map((e) => ({ ...e })) as any,
+      {} as any,
+    );
+
+    expect(rAB.map((e) => e.id)).toEqual(rBA.map((e) => e.id));
+  });
+});
